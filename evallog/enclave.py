@@ -95,9 +95,10 @@ class Host:
 
 class Enclave:
     def __init__(self, declaration: dict, host: Host, vendor: Vendor, rng: random.Random,
-                 measurement: str = ENCLAVE_RELEASE, log_start: bool = True):
+                 measurement: str = ENCLAVE_RELEASE, skip: tuple = ()):
         self.d, self.decl = declaration, decl_id(declaration)
-        self.host, self.rng, self.log_start = host, rng, log_start
+        self.host, self.rng = host, rng
+        self.skip = skip  # entry types NOT logged; only used to compare weaker designs
         self.key = Keypair()  # per-boot key; never leaves the enclave
         self.report = vendor.attest(measurement, self.key.pub)
         self.prev = None
@@ -105,7 +106,9 @@ class Enclave:
         self.booted = False
 
     # -- logging: append, then check the entry is really in a valid checkpoint
-    def _log(self, type_: str, body: dict) -> tuple[dict, int, dict]:
+    def _log(self, type_: str, body: dict) -> tuple[dict, int, dict] | None:
+        if type_ in self.skip:
+            return None
         entry = signed(self.key, {"type": type_, "decl": self.decl, "inst": self.key.pub,
                                   "prev": self.prev, "body": body})
         index = self.host.log.append(entry)
@@ -148,7 +151,7 @@ class Enclave:
         return False
 
     def _runs_used(self) -> int:
-        counted = "START" if self.log_start else "END"
+        counted = "END" if "START" in self.skip else "START"
         return sum(e["type"] == counted and e["decl"] == self.decl for e in self.host.log.entries())
 
     def run(self, job_id: str) -> dict | None:
@@ -159,8 +162,7 @@ class Enclave:
         if self._runs_used() >= self.d["body"]["budget"]:
             self._log("REJECT", {"job": job_id, "reason": "budget exhausted"})
             return None
-        if self.log_start:
-            self._log("START", {"job": job_id})
+        self._log("START", {"job": job_id})
         self.host.on_phase("started")
         try:
             score, runtime = CODE[job["code"]](self.rng)

@@ -27,7 +27,7 @@ def verify(declaration: dict, vendor_pub: str, entries: list, checkpoint: dict, 
         add("error", "declaration-not-logged")
         return findings
 
-    instances, last, open_runs = {}, {}, {}
+    instances, last, open_runs, approved = {}, {}, {}, {}
     starts = 0
     for i, e in enumerate(entries):
         if e["decl"] != decl or e["type"] == "DECLARE":
@@ -52,18 +52,25 @@ def verify(declaration: dict, vendor_pub: str, entries: list, checkpoint: dict, 
         last[inst] = h(canon(e))
 
         job = (inst, e["body"].get("job"))
-        if e["type"] == "START":
+        if e["type"] == "APPROVE":
+            approved[job] = i
+        elif e["type"] == "START":
             starts += 1
             open_runs[job] = i
+            approved.pop(job, None)
         elif e["type"] == "END":
             open_runs.pop(job, None)
+            approved.pop(job, None)
             if e["body"]["status"] != "success":
                 add("warning", "failed-run", f"entry {i}")
         elif e["type"] == "REJECT":
+            approved.pop(job, None)
             add("warning", "rejected-job", e["body"]["reason"])
 
     for job, i in open_runs.items():
         add("warning", "aborted-run", f"START at entry {i} has no END")
+    for job, i in approved.items():
+        add("warning", "approved-no-result", f"APPROVE at entry {i}: never ran, or ran and left no trace")
     if starts > d["budget"]:
         add("error", "over-budget", f"{starts} > {d['budget']}")
     if len(instances) > d["max_instances"]:

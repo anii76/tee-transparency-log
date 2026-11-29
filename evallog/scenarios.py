@@ -165,10 +165,10 @@ class KillHost(Host):
             raise Killed(phase)
 
 
-def _run_until_budget(w, kill, log_start=True, attempts=20):
+def _run_until_budget(w, kill, skip=(), attempts=20):
     """Host restarts the enclave whenever it kills it; returns released receipts and kill count."""
     receipts, kills = [], 0
-    enc = w.enclave(host=KillHost(w.log, kill), log_start=log_start)
+    enc = w.enclave(host=KillHost(w.log, kill), skip=skip)
     for i in range(attempts):
         if len(receipts) == w.d["body"]["budget"]:  # the attacker knows the budget and stops
             break
@@ -176,7 +176,7 @@ def _run_until_budget(w, kill, log_start=True, attempts=20):
             r = w.run_job(enc, f"job{i}")
         except Killed:
             kills += 1
-            enc = w.enclave(host=KillHost(w.log, kill), log_start=log_start)
+            enc = w.enclave(host=KillHost(w.log, kill), skip=skip)
             continue
         if r is None:
             break
@@ -199,19 +199,26 @@ def host_kill_midrun():
     return kills > 0, w.check(receipts)
 
 
-def _side_channel(log_start):
+RESULTS_ONLY = ("SUBMIT", "APPROVE", "REJECT", "START")
+
+
+def _side_channel(skip=()):
     """The host kills runs that take long, which leak a low score, so only good runs survive."""
     w = world(seed=3)
-    receipts, kills = _run_until_budget(w, lambda phase, t: phase == "executed" and t > 70, log_start=log_start)
+    receipts, kills = _run_until_budget(w, lambda phase, t: phase == "executed" and t > 70, skip=skip)
     return kills > 0, w.check(receipts)
 
 
 def side_channel_kill():
-    return _side_channel(log_start=True)
+    return _side_channel()
+
+
+def side_channel_kill_results_only():
+    return _side_channel(skip=RESULTS_ONLY)
 
 
 def side_channel_kill_no_start():
-    return _side_channel(log_start=False)
+    return _side_channel(skip=("START",))
 
 
 # id, description, function, expected outcome
@@ -227,5 +234,6 @@ SCENARIOS = [
     ("S9", "Host drops BOOT to run off the record", host_drops_boot, "prevented"),
     ("S10", "Host kills the enclave mid-run", host_kill_midrun, "detected"),
     ("S11", "Host kills slow (low-score) runs, START logged", side_channel_kill, "detected"),
-    ("S11b", "Same attack, START not logged", side_channel_kill_no_start, "not covered"),
+    ("S11b", "Same attack, only results (and boots) logged", side_channel_kill_results_only, "not covered"),
+    ("S11c", "Same attack, approvals logged but not START", side_channel_kill_no_start, "detected"),
 ]
