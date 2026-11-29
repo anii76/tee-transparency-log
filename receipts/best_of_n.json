@@ -1,0 +1,27 @@
+{
+ "declaration": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+ "vendor_pub": "5bca668062789df3c71d0497209ecd75ac0e7b245b044e0f2208e3d65df35835",
+ "receipts": [
+  {
+   "payload": {
+    "run": 2,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.817
+   },
+   "salt": "b905fd538b7cfc1f7a2059c175de19ef",
+   "record": {
+    "type": "RUN",
+    "decl": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+    "prev": "b5c3864c9f507f02725634fc8904a95ffdba3662f06d127a996301c9f36ac9fd",
+    "body": {
+     "run": 2,
+     "status": "success",
+     "commitment": "1ed04c695d24a46b97611672bf20bd788de1df7a1a0bf7c1248ad06a0c4dd44e"
+    },
+    "inst": "157a4fa5313da480a1bd9d800ee910faeaebb18952b79127de80abbf86383dd3",
+    "sig": "bfa3568e8e445a0dc8c5503236885311c90bc8363b1d0560e9ad22cac509171c64efb7f165f7eb85acea5cd209cc48ac41d2e5a9a17ca9e2a6ab0997f0ac160f"
+   }
+  }
+ ]
+}

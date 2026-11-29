@@ -1,4 +1,7 @@
-"""Append-only transparency log with RFC 6962 Merkle roots and signed checkpoints."""
+"""Append-only local log with RFC 6962 Merkle roots and signed checkpoints.
+
+A log client offers: desc, append(record, cert) -> proof, proof(index), entries().
+"""
 import hashlib
 
 from .crypto import Keypair, canon, check_signed, signed
@@ -34,20 +37,38 @@ def check_checkpoint(log_pub: str, checkpoint: dict, entries: list) -> bool:
     )
 
 
+def check_logged(desc: dict, record: dict, cert: str | None, proof: dict) -> bool:
+    """Enclave side: is this record really in the log? (local log: recompute the whole tree)"""
+    checkpoint, entries = proof["checkpoint"], proof["entries"]
+    return (check_checkpoint(desc["pub"], checkpoint, entries) and proof["index"] < checkpoint["size"]
+            and entries[proof["index"]] == record)
+
+
+def read(declaration: dict, log) -> tuple[list, list]:
+    """Outsider side: (records, problems)."""
+    checkpoint, entries = log.checkpoint(), log.entries()
+    if not check_checkpoint(declaration["body"]["log"]["pub"], checkpoint, entries):
+        return [], [("error", "bad-checkpoint", "")]
+    return entries[: checkpoint["size"]], []
+
+
 class TransparencyLog:
-    """Honest log. Also the interface a log client exposes: append, checkpoint, entries."""
+    """Honest local log."""
 
     def __init__(self):
         self.key = Keypair()
         self._entries: list[dict] = []
 
     @property
-    def pub(self) -> str:
-        return self.key.pub
+    def desc(self) -> dict:
+        return {"type": "local", "pub": self.key.pub}
 
-    def append(self, entry: dict) -> int:
-        self._entries.append(entry)
-        return len(self._entries) - 1
+    def append(self, record: dict, cert: str) -> dict:
+        self._entries.append(record)
+        return self.proof(len(self._entries) - 1)
+
+    def proof(self, index: int) -> dict:
+        return {"index": index, "checkpoint": self.checkpoint(), "entries": self.entries()}
 
     def checkpoint(self) -> dict:
         return signed(self.key, {"size": len(self._entries), "root": merkle_root(self._entries)})

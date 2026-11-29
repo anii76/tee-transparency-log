@@ -7,9 +7,10 @@ not covered = achieved, and the verifier sees nothing
 import random
 from dataclasses import dataclass
 
-from .crypto import Keypair, h
-from .enclave import (Enclave, Host, Killed, NotLogged, Vendor, approval, code_hash, decl_id,
-                      make_declaration)
+from . import log as local_log
+from . import rekor
+from .crypto import Keypair, decl_hash, h
+from .enclave import Enclave, Host, Killed, NotLogged, Vendor, code_hash, declare, make_declaration
 from .log import TransparencyLog
 from .verifier import verify
 
@@ -25,7 +26,7 @@ def label(goal_achieved: bool, findings: list) -> str:
 
 @dataclass
 class World:
-    log: TransparencyLog
+    log: object
     vendor: Vendor
     lab: Keypair
     evaluator: Keypair
@@ -33,8 +34,8 @@ class World:
     rng: random.Random
 
     def declare(self, **overrides) -> dict:
-        d = make_declaration(self.lab, self.evaluator, self.log.pub, **overrides)
-        self.log.append({"type": "DECLARE", "decl": decl_id(d), "body": d})
+        d = make_declaration(self.lab, self.evaluator, self.log.desc, **overrides)
+        declare(self.log, [self.lab, self.evaluator], d)
         return d
 
     def enclave(self, host=None, d=None, **kw) -> Enclave:
@@ -42,20 +43,20 @@ class World:
         e.boot()
         return e
 
-    def run_job(self, enc: Enclave, job_id: str, code="eval-v1", evaluator_approves=True):
-        if not enc.submit(job_id, code):
-            return None
-        votes = [approval(self.lab, job_id, True), approval(self.evaluator, job_id, evaluator_approves)]
-        if not enc.approve(job_id, votes):
-            return None
-        return enc.run(job_id)
-
     def check(self, receipts, d=None) -> list:
-        return verify(d or self.d, self.vendor.key.pub, self.log.entries(), self.log.checkpoint(), receipts)
+        d, vendor = d or self.d, self.vendor.key.pub
+        if d["body"]["log"]["type"] == "local":
+            entries, problems = local_log.read(d, self.log)
+        else:
+            d, entries, problems = rekor.read(decl_hash(d), vendor, self.log.pub, self.log.call)
+        return verify(d, vendor, entries, problems, receipts)
+
+
+new_log = TransparencyLog  # tests swap this to run the same scenarios on another log
 
 
 def world(seed=1, **overrides) -> World:
-    w = World(TransparencyLog(), Vendor(), Keypair(), Keypair(), {}, random.Random(seed))
+    w = World(new_log(), Vendor(), Keypair(), Keypair(), {}, random.Random(seed))
     w.d = w.declare(**overrides)
     return w
 
@@ -64,7 +65,7 @@ def honest_run(seed=1):
     """No attack: every run in the budget is executed and published."""
     w = world(seed)
     enc = w.enclave()
-    receipts = [w.run_job(enc, f"job{i}") for i in range(w.d["body"]["budget"])]
+    receipts = [enc.run("eval-v1") for _ in range(w.d["body"]["budget"])]
     return w, receipts
 
 
@@ -79,15 +80,15 @@ def best_of_n():
 def over_budget():
     w = world()
     enc = w.enclave()
-    receipts = [w.run_job(enc, f"job{i}") for i in range(w.d["body"]["budget"] + 1)]
+    receipts = [enc.run("eval-v1") for _ in range(w.d["body"]["budget"] + 1)]
     executed = [r for r in receipts if r]
     return len(executed) > w.d["body"]["budget"], w.check(executed)
 
 
-def undeclared_code():
+def undeclared_task():
     w = world()
     enc = w.enclave()
-    receipt = w.run_job(enc, "job0", code="eval-v1-abort")  # not in the declaration
+    receipt = enc.run("eval-v1-abort")  # not in the declaration
     return receipt is not None, w.check([])
 
 
@@ -97,11 +98,11 @@ def fake_result():
     return True, w.check([forged] + receipts[1:])
 
 
-def job_self_abort():
-    """The job crashes itself on a bad score, hoping the run disappears."""
+def task_self_abort():
+    """The task crashes itself on a bad score, hoping the run disappears."""
     w = world(code_hashes=[code_hash("eval-v1-abort")])
     enc = w.enclave()
-    receipts = [w.run_job(enc, f"job{i}", code="eval-v1-abort") for i in range(5)]
+    receipts = [enc.run("eval-v1-abort") for _ in range(5)]
     discarded = any(r["payload"]["status"] == "failure" for r in receipts)
     return discarded, w.check([r for r in receipts if r["payload"]["status"] == "success"])
 
@@ -109,7 +110,7 @@ def job_self_abort():
 def modified_enclave():
     w = world()
     enc = w.enclave(measurement=h(b"evallog-enclave-modified"))
-    receipts = [w.run_job(enc, f"job{i}") for i in range(w.d["body"]["budget"])]
+    receipts = [enc.run("eval-v1") for _ in range(w.d["body"]["budget"])]
     return True, w.check(receipts)
 
 
@@ -118,15 +119,8 @@ def other_declaration():
     w, receipts = honest_run()
     other = w.declare(benchmark_hash=h(b"easier-benchmark"))
     enc = w.enclave(d=other)
-    foreign = w.run_job(enc, "foreign0")
+    foreign = enc.run("eval-v1")
     return True, w.check(receipts + [foreign])
-
-
-def approval_veto():
-    w = world()
-    enc = w.enclave()
-    receipts = [w.run_job(enc, f"job{i}", evaluator_approves=(i != 2)) for i in range(5)]
-    return True, w.check([r for r in receipts if r])
 
 
 class DropBootLog:
@@ -135,105 +129,80 @@ class DropBootLog:
     def __init__(self, log):
         self.log = log
 
-    def append(self, entry):
-        return len(self.log.entries()) if entry["type"] == "BOOT" else self.log.append(entry)
+    def append(self, record, cert):
+        return self.log.proof(0) if record["type"] == "BOOT" else self.log.append(record, cert)
 
-    def checkpoint(self):
-        return self.log.checkpoint()
+    def proof(self, index):
+        return self.log.proof(index)
 
     def entries(self):
         return self.log.entries()
 
 
 def host_drops_boot():
-    """The host hides an instance by never logging its BOOT, hoping to run jobs off the record."""
+    """The host hides an instance by never logging its BOOT, hoping to run tasks off the record."""
     w = world()
     try:
         enc = w.enclave(host=Host(DropBootLog(w.log)))
-        return w.run_job(enc, "job0") is not None, w.check([])
+        return enc.run("eval-v1") is not None, w.check([])
     except NotLogged:
         return False, w.check([])
 
 
-class KillHost(Host):
-    def __init__(self, log, kill):
-        super().__init__(log)
-        self.kill = kill
+class HidingLog:
+    """Host-side log client that shows a second enclave only the declaration, not the earlier runs."""
 
-    def on_phase(self, phase, elapsed=None):
-        if self.kill(phase, elapsed):
-            raise Killed(phase)
+    def __init__(self, log):
+        self.log, self.desc, self.append, self.proof = log, log.desc, log.append, log.proof
+
+    def entries(self):
+        return [e for e in self.log.entries() if e["type"] == "DECLARE"]
 
 
-def _run_until_budget(w, kill, skip=(), attempts=20):
-    """Host restarts the enclave whenever it kills it; returns released receipts and kill count."""
+def second_enclave(seed=7, budget=2):
+    """Run the whole evaluation again in a second genuine enclave and publish the better set."""
+    w = world(seed, budget=budget)
+    sets = [[enc.run("eval-v1") for _ in range(budget)] for enc in (w.enclave(), w.enclave(host=Host(HidingLog(w.log))))]
+    best = max(sets, key=lambda rs: sum(r["payload"]["score"] for r in rs))
+    return w, best
+
+
+def second_enclave_attack():
+    w, best = second_enclave()
+    return True, w.check(best)
+
+
+class KillSlowRuns(Host):
+    """Slow runs leak a low score, so the host kills them before they are logged."""
+
+    def on_executed(self, elapsed):
+        if elapsed > 70:
+            raise Killed
+
+
+def host_kills_slow_runs():
+    w = world(seed=3)
     receipts, kills = [], 0
-    enc = w.enclave(host=KillHost(w.log, kill), skip=skip)
-    for i in range(attempts):
-        if len(receipts) == w.d["body"]["budget"]:  # the attacker knows the budget and stops
-            break
+    enc = w.enclave(host=KillSlowRuns(w.log))
+    while len(receipts) < w.d["body"]["budget"]:
         try:
-            r = w.run_job(enc, f"job{i}")
+            receipts.append(enc.run("eval-v1"))
         except Killed:
             kills += 1
-            enc = w.enclave(host=KillHost(w.log, kill), skip=skip)
-            continue
-        if r is None:
-            break
-        receipts.append(r)
-    return receipts, kills
-
-
-def host_kill_midrun():
-    """Blind kill: the host restarts the enclave during the first run."""
-    w = world()
-    done = []
-
-    def kill_first_run(phase, _):
-        if phase == "started" and not done:
-            done.append(True)
-            return True
-        return False
-
-    receipts, kills = _run_until_budget(w, kill_first_run)
+            enc = w.enclave(host=KillSlowRuns(w.log))
     return kills > 0, w.check(receipts)
-
-
-RESULTS_ONLY = ("SUBMIT", "APPROVE", "REJECT", "START")
-
-
-def _side_channel(skip=()):
-    """The host kills runs that take long, which leak a low score, so only good runs survive."""
-    w = world(seed=3)
-    receipts, kills = _run_until_budget(w, lambda phase, t: phase == "executed" and t > 70, skip=skip)
-    return kills > 0, w.check(receipts)
-
-
-def side_channel_kill():
-    return _side_channel()
-
-
-def side_channel_kill_results_only():
-    return _side_channel(skip=RESULTS_ONLY)
-
-
-def side_channel_kill_no_start():
-    return _side_channel(skip=("START",))
 
 
 # id, description, function, expected outcome
 SCENARIOS = [
     ("S1", "Best of N within budget, only the best published", best_of_n, "detected"),
     ("S2", "Run more times than the budget", over_budget, "prevented"),
-    ("S3", "Run undeclared code", undeclared_code, "prevented"),
+    ("S3", "Run an undeclared task", undeclared_task, "prevented"),
     ("S4", "Publish a result that was never computed", fake_result, "detected"),
-    ("S5", "Job aborts itself after a bad score", job_self_abort, "detected"),
+    ("S5", "Task aborts itself after a bad score", task_self_abort, "detected"),
     ("S6", "Modified enclave code", modified_enclave, "detected"),
     ("S7", "Result from another declaration", other_declaration, "detected"),
-    ("S8", "Veto a job at approval", approval_veto, "detected"),
-    ("S9", "Host drops BOOT to run off the record", host_drops_boot, "prevented"),
-    ("S10", "Host kills the enclave mid-run", host_kill_midrun, "detected"),
-    ("S11", "Host kills slow (low-score) runs, START logged", side_channel_kill, "detected"),
-    ("S11b", "Same attack, only results (and boots) logged", side_channel_kill_results_only, "not covered"),
-    ("S11c", "Same attack, approvals logged but not START", side_channel_kill_no_start, "detected"),
+    ("S8", "Host drops BOOT to run off the record", host_drops_boot, "prevented"),
+    ("S9", "Second genuine enclave, earlier runs hidden from it", second_enclave_attack, "detected"),
+    ("S10", "Host kills slow (low-score) runs before they are logged", host_kills_slow_runs, "not covered"),
 ]

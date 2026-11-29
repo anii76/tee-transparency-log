@@ -1,0 +1,90 @@
+{
+ "declaration": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+ "vendor_pub": "5bca668062789df3c71d0497209ecd75ac0e7b245b044e0f2208e3d65df35835",
+ "receipts": [
+  {
+   "payload": {
+    "run": 4,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.485
+   },
+   "salt": "9e621077ac9486c82d67e95865a304fe",
+   "record": {
+    "type": "RUN",
+    "decl": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+    "prev": "88aba598e03bb6b2e8d77198176c649f27ad619ba73d4db0030b67c207ec02bc",
+    "body": {
+     "run": 4,
+     "status": "success",
+     "commitment": "badcc30e89255b67d3a29587d9e3654809ecb58ed57e984a63c412441d421a02"
+    },
+    "inst": "157a4fa5313da480a1bd9d800ee910faeaebb18952b79127de80abbf86383dd3",
+    "sig": "e720775eebe8ea3e40220e721fd9d2cd4c9800274150356d4f2904e978ac3d98618b7169dca3774144423a7d0fe68a509293ea231a62ec4a31b6393ab4d4fb09"
+   }
+  },
+  {
+   "payload": {
+    "run": 3,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.61
+   },
+   "salt": "3f5f6fb640d3dfe29fa9be42f867a987",
+   "record": {
+    "type": "RUN",
+    "decl": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+    "prev": "229c22beeec9430c5f97293566a4043b78bdd0baf2c1f8432a948863e75346c7",
+    "body": {
+     "run": 3,
+     "status": "success",
+     "commitment": "558d4ac9fe42ddca1b43041082c541f4cc9fa61065903663a5f28a154913313a"
+    },
+    "inst": "157a4fa5313da480a1bd9d800ee910faeaebb18952b79127de80abbf86383dd3",
+    "sig": "cd22ab314da6ac9dbe80b096c4f0b6553c4e85b6bd0bd85e7d9ed1dd7cca6576a11278629057f9bcfc89af9408e540bbd7d7d7530c2e3677248f5d40c80c7106"
+   }
+  },
+  {
+   "payload": {
+    "run": 1,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.793
+   },
+   "salt": "bb53c1bf743c37530b9af2c37d704cce",
+   "record": {
+    "type": "RUN",
+    "decl": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+    "prev": "d36304fa97470d7d36a340eb341216a77c2fb9f140ffbec371baf510f1f38197",
+    "body": {
+     "run": 1,
+     "status": "success",
+     "commitment": "5111b8bbf3453ee6213cad04edfb0c91e7b573b9952d4dfd86d5f20bf2f4e496"
+    },
+    "inst": "157a4fa5313da480a1bd9d800ee910faeaebb18952b79127de80abbf86383dd3",
+    "sig": "47cf496d1b2278dae3c1170a6cf78dfedaa3d341ce064dc0f9e73474bbae5a592f29a96fb1a75b7e2a41494fbaa1387dc8d2dca1e3aacd89ade2087a1c418409"
+   }
+  },
+  {
+   "payload": {
+    "run": 2,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.817
+   },
+   "salt": "b905fd538b7cfc1f7a2059c175de19ef",
+   "record": {
+    "type": "RUN",
+    "decl": "94fbf2e30ab3a7ff16d105df9926802e2d538d387ac8bdedb08d7cf5747859cd",
+    "prev": "b5c3864c9f507f02725634fc8904a95ffdba3662f06d127a996301c9f36ac9fd",
+    "body": {
+     "run": 2,
+     "status": "success",
+     "commitment": "1ed04c695d24a46b97611672bf20bd788de1df7a1a0bf7c1248ad06a0c4dd44e"
+    },
+    "inst": "157a4fa5313da480a1bd9d800ee910faeaebb18952b79127de80abbf86383dd3",
+    "sig": "bfa3568e8e445a0dc8c5503236885311c90bc8363b1d0560e9ad22cac509171c64efb7f165f7eb85acea5cd209cc48ac41d2e5a9a17ca9e2a6ab0997f0ac160f"
+   }
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "declaration": "1d1d2dd04c973d7b1eafb09ee9add7b42d758d534a759dfd41164676e4505ae5",
+ "vendor_pub": "ca364f24f5a25e5e579c18581d9b97c7a52fb0fd892e6cdaea1e91cae19a08b0",
+ "receipts": [
+  {
+   "payload": {
+    "run": 1,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.562
+   },
+   "salt": "d3cd9801a92771f5636e8ee5bacf6473",
+   "record": {
+    "type": "RUN",
+    "decl": "1d1d2dd04c973d7b1eafb09ee9add7b42d758d534a759dfd41164676e4505ae5",
+    "prev": "40d2dbdf2dd88e507d9bb183e112f3ebb81f3c367d40fc454ec1bd337441f6f1",
+    "body": {
+     "run": 1,
+     "status": "success",
+     "commitment": "eea6509cd4fd6063c279cdf8492025e8099aebf9e7d9b678a7cc13e959b2803b"
+    },
+    "inst": "2b348ce1894cc27f9b64c4b3d931c3223dbc6d4d0f1ea6c9c2bf65270356d4b6",
+    "sig": "39fae95bad0622081cb29a9244997b69c38276e563dbc100772ad64d5ea1f7a0a25c51c2a0396381eaeb19d275efda234bdaf7160a35ef1b6a4d8b8826d1a704"
+   }
+  },
+  {
+   "payload": {
+    "run": 2,
+    "task": "eval-v1",
+    "status": "success",
+    "score": 0.677
+   },
+   "salt": "d9106ad561407ead5e961d66f4a64548",
+   "record": {
+    "type": "RUN",
+    "decl": "1d1d2dd04c973d7b1eafb09ee9add7b42d758d534a759dfd41164676e4505ae5",
+    "prev": "08f0c381d9523005c52848ae589128e812841ee90648ee281c239c19aa534c97",
+    "body": {
+     "run": 2,
+     "status": "success",
+     "commitment": "9a768feb965dcc3b4018c1095e3b63843c1a461065099eed332c7db3041809ad"
+    },
+    "inst": "2b348ce1894cc27f9b64c4b3d931c3223dbc6d4d0f1ea6c9c2bf65270356d4b6",
+    "sig": "55be46860d98d252e14f8a5676ed6ae559391ee3f155bce0d5fdfbe534c77144351ffd30710e45fb4d5ab376e299cd248d91e25be88ca6895670cfcbb0ecd601"
+   }
+  }
+ ]
+}
